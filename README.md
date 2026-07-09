@@ -1,6 +1,6 @@
 # ZReplay *Developed by Zenologia*
 
-A first-party Paper-only replay plugin for Minecraft Java 26.x servers. ZReplay records player sessions, staff target captures, and staff radius captures into ZReplay’s own replay format, then plays them back through an immersive Adventure-mode workflow with independent controls per viewer.
+A first-party Paper-only replay plugin for Minecraft Java 26.x servers. ZReplay records player sessions, staff target captures, and staff radius captures into ZReplay's own replay format, then plays them back through an immersive Adventure-mode workflow with independent controls per viewer.
 
 ## What it does (and doesn’t) do
 
@@ -25,7 +25,7 @@ A first-party Paper-only replay plugin for Minecraft Java 26.x servers. ZReplay 
 - 🎥 Self-service player recordings with quota and cooldown controls
 - 🛡️ Staff target recording that follows the player across worlds
 - 📡 Staff radius recording (1–128 blocks) that follows the staff anchor across worlds
-- 🎞️ 20 Hz capture rate with per-second seek index
+- 🎞️ 20 Hz capture rate with seek, restart, pause, resume, and speed controls
 - 👁️ Dynamic capture radius for staff named recordings (`max(32, view-distance × 16)` blocks)
 - 🧱 Captures placed, broken, burned, faded, formed, grown, physics-driven, and explosion-cleared blocks; cancelled block events are skipped
 - 🧍 Player ghosts use the real player's skin, fetched asynchronously from Mojang when the player is offline
@@ -377,13 +377,18 @@ all units are zero.
 Each recording produces two files in `plugins/ZReplay/replays/`:
 
 - `<recording-name>.zreplay` — binary frame stream with the magic
-  header `ZREPLAY2`, followed by one record per captured tick
+  header `ZREPLAY3`, followed by one record per captured tick
   (position, world, entities with serialized inventory bytes per
   slot, and any block changes within the capture radius for that
   tick).
 - `<recording-name>.zreplay.idx` — UTF-8 text seek index, one
-  `<second>:<byte-offset>` line per captured second. ZReplay uses
-  this to resolve `/zreplay playback seek` quickly.
+  `<second>:<byte-offset>` line per captured second. ZReplay writes
+  this sidecar for compatibility and diagnostics; current playback
+  loads the frame stream before resolving seek/restart controls.
+
+ZReplay can still read older `ZREPLAY2` replay files. Those files do
+not contain previous block-state baselines, so rewind/seek block
+rebasing is best-effort for recordings created before `ZREPLAY3`.
 
 Item stacks inside the binary file are full Paper `serializeAsBytes`
 payloads, so any `minecraft:item_model`, NBT, or other data components
@@ -407,12 +412,16 @@ entities.
   position, yaw/pitch, and all six equipment slots (helmet,
   chestplate, leggings, boots, main hand, off hand). Item entities
   store their carried stack in the main-hand slot.
-- **Block events recorded**: `BlockPlaceEvent`, `BlockBreakEvent`,
+- **Block/portal events recorded**: `BlockPlaceEvent`, `BlockBreakEvent`,
   `BlockBurnEvent`, `BlockFadeEvent`, `BlockFormEvent`,
-  `BlockGrowEvent`, `BlockPhysicsEvent`, `BlockExplodeEvent`, and
-  `EntityExplodeEvent`. All listeners use `ignoreCancelled = true`,
+  `BlockGrowEvent`, `PortalCreateEvent`, `EntityCreatePortalEvent`,
+  End portal frame `PlayerInteractEvent`, `BlockPhysicsEvent`,
+  `BlockExplodeEvent`, and `EntityExplodeEvent`. All listeners use
+  `ignoreCancelled = true`,
   so block edits cancelled by other plugins (WorldGuard, region
-  protection, etc.) are not captured.
+  protection, etc.) are not captured. Where Bukkit exposes it,
+  ZReplay stores both the new block state and the previous block
+  state so seeks and restarts can rebase changed blocks correctly.
 - **Player skins**: when a recorded player is offline, ZReplay fetches
   their Mojang profile asynchronously and applies the textures to
   the ghost when it next renders. Until textures arrive, the ghost
@@ -432,11 +441,14 @@ entities.
   other than Adventure.
 - **Live world isolation**: any outgoing packet whose name contains
   `BLOCK` is suppressed for the viewer while the engine is not in
-  its own render pass, so live-world edits do not leak through
-  during playback.
+  its own render pass, so live-world block updates do not overwrite
+  replay-rendered block changes during playback. ZReplay does not
+  snapshot untouched terrain/chunks; terrain that never changed in
+  the recording still comes from the currently loaded world.
 - **Cross-world playback**: when the next replay frame's world
-  differs from the viewer's current world, ZReplay teleports the
-  viewer to the new world's start position for that frame. If the
+  differs from the viewer's current world, ZReplay restores visible
+  fake block changes and teleports the viewer to that frame's camera
+  position in the new world. If the
   recorded world is not loaded on the server, playback ends with
   the `gui.replay-world-missing` message. If the teleport is blocked,
   playback ends with the `gui.replay-teleport-failed` message.
