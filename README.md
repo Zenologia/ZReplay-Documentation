@@ -604,5 +604,4 @@ Lifecycle events live under `com.zenologia.zreplay.api.event`:
 ## 👤 Author
 
 - **Zenologia**
-- [GitHub Repository]PLACEHOLDER_REPO_LINK
-- [License]PLACEHOLDER_LICENSE_LINK
+- [GitHub]https://github.com/Zenologia
