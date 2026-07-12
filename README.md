@@ -1,6 +1,6 @@
 # ZReplay *Developed by Zenologia*
 
-A first-party Paper-only replay plugin for Minecraft Java 26.x servers. ZReplay records player sessions, staff target captures, and staff radius captures into ZReplay's own replay format, then plays them back through an immersive Adventure-mode workflow with independent controls per viewer.
+A first-party Paper-only replay plugin for Minecraft Java 26.x servers. ZReplay records player sessions, staff target captures, and staff radius captures into ZReplay's own replay format, then plays them back through an immersive, config-driven playback workflow with independent controls per viewer.
 
 ## What it does (and doesn’t) do
 
@@ -8,7 +8,8 @@ A first-party Paper-only replay plugin for Minecraft Java 26.x servers. ZReplay 
 - ✅ Staff recording for one named online player or a radius around the staff member.
 - ✅ Silent staff capture: recorded players are not notified.
 - ✅ Replay playback with location restore, seek, pause, resume, speed, restart, and stop controls.
-- ✅ Viewer locked to Adventure mode, invulnerable, non-collidable, and isolated from live-world block packets during playback.
+- ✅ Viewer forced into a configurable playback game mode (Adventure or Spectator), invulnerable, non-collidable, and isolated from live-world block packets during playback.
+- ✅ Optional viewer radius leash that keeps `zreplay.use` viewers near the recorded target.
 - ✅ YAML, SQLite, and MySQL metadata drivers.
 - ✅ Custom item models (`minecraft:item_model`) on ghost equipment and dropped items are preserved in replays.
 - ✅ PacketEvents is the required protocol dependency.
@@ -26,6 +27,8 @@ A first-party Paper-only replay plugin for Minecraft Java 26.x servers. ZReplay 
 - 🛡️ Staff target recording that follows the player across worlds
 - 📡 Staff radius recording (1–128 blocks) that follows the staff anchor across worlds
 - 🎞️ 20 Hz capture rate with seek, restart, pause, resume, and speed controls
+- 🎮 Config-driven forced playback game mode (Adventure or Spectator), resolved per viewer with staff priority
+- 🚧 Optional spectator block-collision correction and a viewer radius leash for `zreplay.use` viewers
 - 👁️ Dynamic capture radius for staff named recordings (`max(32, view-distance × 16)` blocks)
 - 🧱 Captures placed, broken, burned, faded, formed, grown, physics-driven, and explosion-cleared blocks; cancelled block events are skipped
 - 🧍 Player ghosts use the real player's skin, fetched asynchronously from Mojang when the player is offline
@@ -174,6 +177,37 @@ lower-cased name columns, recording kind, and `created_at`.
 | `playback.speed-max` | Maximum playback speed |
 
 If `playback.speed-min` is not strictly less than `playback.speed-max`, ZReplay falls back to `0.25 / 4.0`.
+
+#### Forced game mode
+
+Viewers are forced into a game mode for the duration of playback. The mode is
+config-driven (never changed in-game) and resolved per viewer from their
+permissions:
+
+```yaml
+playback:
+  game-mode:
+    player: ADVENTURE                 # ADVENTURE or SPECTATOR
+    staff: SPECTATOR                  # ADVENTURE or SPECTATOR
+    player-spectator-collision: false
+    staff-spectator-collision: false
+  leash:
+    use-radius: 0                     # 0 disables; otherwise 1..128
+```
+
+- `game-mode.player` applies to `zreplay.use` viewers; `game-mode.staff` applies to `zreplay.staff` viewers.
+- Only `ADVENTURE` and `SPECTATOR` are valid. Any other value logs a console warning and falls back to `ADVENTURE`. The warning fires on both startup and `/zreplay reload`.
+- If a viewer holds both `zreplay.use` and `zreplay.staff`, the staff settings win outright — staff mode, staff collision, and the leash exemption all apply together.
+- Flight is derived from the mode, not configured: forced on in Spectator, off in Adventure.
+- `player-spectator-collision` / `staff-spectator-collision` only take effect when that tier's resolved mode is `SPECTATOR`:
+  - `false` — true spectator (noclip through blocks).
+  - `true` — spectator with block collision. A spectator client always noclips, so ZReplay approximates collision by pushing the viewer back out of replay walls after the fact. Expect brief phasing/jitter at surfaces, and possible pass-through of thin walls at high fly speed. Collision is judged against what the viewer sees — the replay's block changes layered over the live world.
+
+#### Viewer leash
+
+- `playback.leash.use-radius` keeps `zreplay.use`-only viewers within the given block radius of the recorded target. `0` disables it; other values must fall in `1..128` or the leash is disabled with a console warning.
+- The leash never applies to `zreplay.staff` viewers, or to viewers who hold both nodes (staff wins).
+- When a leashed viewer leaves the radius they are teleported back immediately: to the nearest safe standing spot near the target in Adventure, or directly onto the target in Spectator.
 
 ### GUI
 
@@ -360,8 +394,8 @@ Common placeholders:
 | `{speed}` | Playback speed |
 | `{second}` | Playback seek target seconds |
 | `{page}`, `{total}` | Pagination indicator |
-| `{value}` | Current filter value in browse GUI |
-| `{field}` | Config field name in invalid-material / invalid-item-model warnings |
+| `{value}` | Current filter value in browse GUI; offending value in config warnings (radius, game mode, leash) |
+| `{field}` | Config field name in invalid-material / invalid-item-model / invalid-game-mode warnings |
 | `{confirm}`, `{cancel}` | Configured deletion confirm/cancel words |
 | `{player}` | `gui.title-browse-player` substitution and player-not-found messages |
 | `{error}` | Error text in console storage and audit failure messages |
@@ -431,14 +465,32 @@ entities.
 
 ## Playback details
 
-- **Viewer state during playback**: forced to Adventure mode,
-  invulnerable, non-collidable, fall damage and fire ticks cleared,
-  flight disabled and toggling blocked. The following events are
-  cancelled for the viewer for the duration of playback: damage,
-  mob targeting, right-click interact (block or entity), armor
-  stand manipulation, block place, block break, drop item, pickup
-  item, item consume, food level change, and any game mode change
-  other than Adventure.
+- **Viewer state during playback**: forced into the resolved playback
+  game mode (Adventure or Spectator), invulnerable, non-collidable,
+  fall damage and fire ticks cleared. Flight follows the mode —
+  disabled in Adventure, forced on in Spectator — and flight toggling
+  is intercepted. The following events are cancelled for the viewer for
+  the duration of playback: damage, mob targeting, right-click interact
+  (block or entity), armor stand manipulation, block place, block
+  break, drop item, pickup item, item consume, food level change, and
+  any game mode change away from the resolved mode.
+- **Forced mode resolution**: the mode (and spectator collision
+  behavior) is resolved once at playback start from the viewer's
+  permissions — staff settings win when a viewer holds both nodes — and
+  does not change if the config is reloaded while the session is live.
+  See the `playback.game-mode.*` config for values.
+- **Spectator block collision**: when the resolved mode is Spectator and
+  that tier's `*-spectator-collision` is `true`, ZReplay samples the
+  viewer's movement each tick against the replay geometry (its block
+  changes layered over the live world) and teleports the viewer back
+  out of walls. Because a spectator client noclips, correction is
+  after-the-fact: brief phasing/jitter is expected, and very fast fly
+  can still cross thin walls between samples.
+- **Radius leash**: when `playback.leash.use-radius` is set, a
+  `zreplay.use`-only viewer who leaves the radius around the recorded
+  target is teleported back each tick — to the nearest safe spot near
+  the target in Adventure, or directly onto the target in Spectator.
+  Staff viewers, and viewers holding both nodes, are exempt.
 - **Live world isolation**: any outgoing packet whose name contains
   `BLOCK` is suppressed for the viewer while the engine is not in
   its own render pass, so live-world block updates do not overwrite
