@@ -446,7 +446,8 @@ entities.
 - **Capture radius (staff named and self)**: `max(32, view-distance × 16)`
   blocks. The capture follows the anchor across worlds.
 - **Capture radius (staff radius)**: the value passed to
-  `/zreplay record radius <radius>`, clamped to `1..128`.
+  `/zreplay record radius [radius]`. Leave it out to use `default-staff-radius`.
+  Values outside `1..128` are rejected.
 - **Entities recorded**: every entity inside the capture radius is
   serialized once per tick — UUID, type, custom name, world,
   position, yaw/pitch, and all six equipment slots (helmet,
@@ -522,12 +523,12 @@ entities.
 
 | Command | Description | Permission |
 |---|---:|---|
-| `/zreplay` | Show contextual usage | none |
+| `/zreplay` | Show the same command list to everyone, including staff and admin commands | none |
 | `/zreplay start` | Start self-recording | `zreplay.use` |
 | `/zreplay stop` | Stop your self-recording | `zreplay.use` |
 | `/zreplay list` | Open your recording GUI | `zreplay.use` |
 | `/zreplay record <player>` | Staff: record a player. Console allowed when `console.allow-staff-recording: true` | `zreplay.staff` / console allowed |
-| `/zreplay record radius <radius>` | Staff: record radius around yourself (1..128) | `zreplay.staff` |
+| `/zreplay record radius [radius]` | Staff: record around yourself (1–128 blocks, defaults to `default-staff-radius`) | `zreplay.staff` |
 | `/zreplay stop <player>` | Staff/console: stop a recording you initiated for that target | `zreplay.staff` / console allowed |
 | `/zreplay stop radius` | Staff: stop your active radius recording | `zreplay.staff` |
 | `/zreplay browse` | Browse all recordings | `zreplay.staff` |
