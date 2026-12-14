@@ -541,10 +541,12 @@ entities.
 | Node | Default | Effect |
 |---|---:|---|
 | `zreplay.use` | `op` | Self-recording, own list, own playback, and own deletion |
-| `zreplay.staff` | `op` | Staff recording, browse, and playback of any recording |
+| `zreplay.staff` | `op` | Record players, browse recordings and play other players' recordings |
 | `zreplay.admin` | `op` | Delete any recording and reload configuration |
 
-Permissions do not imply each other. Grant each node explicitly.
+Grant each node separately. Staff still need `zreplay.use` to play
+their own recordings. An admin who needs to browse and delete other
+players' recordings also needs `zreplay.staff` to open the browser.
 
 ---
 
