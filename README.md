@@ -136,10 +136,16 @@ Notes:
 - `recording-cooldown` is measured from the moment a self-recording is saved, per-player, in seconds. It does not apply to staff recordings.
 - `recording-complete-message-duration` controls how long the "Recording saved!" action-bar message lingers after a self-recording ends from reaching `max-recording-length`.
 - `deletion-confirm-word` and `deletion-cancel-word` are the chat words a player must type to confirm or cancel a recording deletion.
+- `restart-stop-window` tells ZReplay how many seconds before a ZRestart restart to stop player recordings. With a 60-second window and a restart in 90 seconds, a player can record for up to 30 seconds. Cancelling the countdown restores the original limit. Console recordings and SYSTEM recordings started through the API are exempt from the early stop.
 - `console.allow-staff-recording: false` disables console-initiated `/zreplay record <player>` calls.
 - `gui-size` is the legacy global GUI size and is only consulted when the modern per-menu `gui.own-list.size` / `gui.browse.size` keys are missing.
 
 ### Storage
+
+Restart the server after changing the `storage` settings. If you switch
+drivers, move the metadata yourself before starting the server. ZReplay
+doesn't copy entries between databases or import them from YAML. Keep
+the `replays/` folder with your data.
 
 | Driver | Backend | Default location |
 |---|---|---|
