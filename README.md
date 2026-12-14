@@ -412,8 +412,8 @@ Common placeholders:
 | `{error}` | Error text in console storage and audit failure messages |
 
 Durations rendered through `{duration}` and `{elapsed}` are formatted
-as `Nd Nh Nm Ns` with leading zero units suppressed; `0s` shows when
-all units are zero.
+as `Nd Nh Nm Ns`. Zero units are skipped, so 3,601 seconds displays
+as `1h 1s`. A duration of zero displays as `0s`.
 
 ---
 
@@ -672,4 +672,4 @@ Lifecycle events live under `com.zenologia.zreplay.api.event`:
 ## 👤 Author
 
 - **Zenologia**
-- [GitHub]https://github.com/Zenologia
+- [GitHub](https://github.com/Zenologia)
