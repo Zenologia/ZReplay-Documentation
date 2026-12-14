@@ -350,9 +350,14 @@ gui:
       "minecraft:item_model": ""
 ```
 
-The recording submenu (opened by clicking a recording in either list)
-uses a fixed 9-slot inventory; only its title is configurable, via
-`gui.title-submenu` in `messages.yml`.
+Click a recording in either list to open its 9-slot submenu. Set the
+slots, materials and models under `gui.play-button`, `gui.back-button`
+and `gui.delete-button` in `config.yml`. The labels and `gui.title-submenu`
+are in `messages.yml`.
+
+The list and browse titles in `config.yml` take priority. Leave a title
+blank to use `gui.title-own`, `gui.title-browse-all` or
+`gui.title-browse-player` from `messages.yml`.
 
 The `recording_name` used as a key in storage and as the replay
 filename has the format `<recordedUuidNoDashes>_<startMillis>` for
@@ -573,7 +578,9 @@ Player placeholders:
 | `%zreplay_last_duration%` | Most recent self-recording duration |
 | `%zreplay_last_timestamp%` | Most recent self-recording timestamp |
 
-Staff placeholders return blank without `zreplay.staff`:
+Staff placeholders return blank without `zreplay.staff`. The two live
+checks need an online player. For an offline count, ZReplay looks up
+the last recorded UUID for the supplied name.
 
 | Placeholder | Output |
 |---|---|
