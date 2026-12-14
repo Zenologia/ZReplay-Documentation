@@ -89,16 +89,34 @@ Important notes:
 
 ### Auto-migration of config and messages
 
-On startup ZReplay compares the installed `config-version` and
-`messages-version` against the versions bundled in the JAR:
+Keep `config.yml` and `messages.yml` when you update the JAR. ZReplay checks
+both files on startup. It upgrades older files, fills in missing keys even
+when the versions match, and leaves newer files alone. `/zreplay reload`
+reads your edits. Restart the server to run the upgrade.
 
-- If the bundled version is newer, the file is rewritten with bundled
-  defaults while preserving every value the admin had set.
-- Same-version files get missing bundled keys refreshed.
-- In both cases a timestamped backup is written next to the original
-  as `<file>.bak-yyyyMMdd-HHmmss`.
-- Legacy `item_model:` keys are carried over to the namespaced
-  `minecraft:item_model:` form when the namespaced key is blank.
+Before rewriting a file, ZReplay saves a copy next to it as
+`<file>.bak-yyyyMMdd-HHmmss`. If ZReplay backs up the same file again
+within a second, it appends `-2`, `-3` and so on to the filename.
+
+Legacy `item_model` values carry over to `minecraft:item_model` when
+that key is missing or blank.
+
+### Changes in `messages-version: 3`
+
+The upgrade adds three keys to `messages.yml`.
+
+- `commands.storage-restart-required` explains when a storage change needs a restart.
+- `recording.empty` tells you a recording stopped before the first frame.
+- `recording.save-failed` tells you a recording couldn’t be saved.
+
+The new `commands.usage` lists the playback commands and shows that the
+radius is optional. The `config.invalid-radius-config` warning now gives
+the full range of 1 to 128 blocks.
+
+ZReplay updates each of those two messages only if it still matches the
+version 2 default exactly. It keeps custom text and empty strings. If you
+translated the help text, you can add the playback commands from the
+[command list](#commands) to your translation.
 
 ---
 
