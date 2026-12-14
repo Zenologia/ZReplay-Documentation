@@ -38,7 +38,7 @@ A first-party Paper-only replay plugin for Minecraft Java 26.x servers. ZReplay 
 - 🗃️ YAML, SQLite, and MySQL recording metadata storage
 - 🧭 Separate player and staff browse GUIs with pagination
 - 🔎 Staff filters for recorded name, initiator, date range, stop reason, and kind
-- 🧾 Chat confirmation before any recording deletion
+- 🧾 Chat confirmation when deleting a recording from a menu
 - 📜 Plain-text append-only audit log
 - 🧩 PlaceholderAPI expansion registered internally when PlaceholderAPI is installed
 - 🔌 Public Bukkit service API and lifecycle events for other plugins
@@ -70,7 +70,7 @@ Both come from `https://repo.papermc.io/repository/maven-public/`.
 2. Install PacketEvents on the server.
 3. Drop `ZReplay.jar` into the server’s `plugins/` folder.
 4. Optional: install ZRestart, PlaceholderAPI, and/or a supported vanish plugin.
-5. Start the server once so `config.yml`, `messages.yml`, the `replays/` folder, the storage file or table, and `audit.log` generate.
+5. Start the server once to create `config.yml`, `messages.yml`, the `replays/` folder and the storage file or table.
 6. Edit `plugins/ZReplay/config.yml` for quotas, storage, GUI items, cleanup, playback, and restart rules.
 7. Edit `plugins/ZReplay/messages.yml` for all user/admin/console text.
 8. Reload after config changes:
@@ -135,7 +135,7 @@ Notes:
 - `auto-cleanup-days` runs once, on plugin enable, roughly 2 seconds after the server finishes loading. A value of `-1` (or `0`) skips the cleanup pass.
 - `recording-cooldown` is measured from the moment a self-recording is saved, per-player, in seconds. It does not apply to staff recordings.
 - `recording-complete-message-duration` controls how long the "Recording saved!" action-bar message lingers after a self-recording ends from reaching `max-recording-length`.
-- `deletion-confirm-word` and `deletion-cancel-word` are the chat words a player must type to confirm or cancel a recording deletion.
+- Use `deletion-confirm-word` or `deletion-cancel-word` to answer a menu deletion prompt. Other messages go to chat. Starting a filter or logging out clears the prompt. API calls and automatic cleanup skip chat confirmation.
 - `restart-stop-window` tells ZReplay how many seconds before a ZRestart restart to stop player recordings. With a 60-second window and a restart in 90 seconds, a player can record for up to 30 seconds. Cancelling the countdown restores the original limit. Console recordings and SYSTEM recordings started through the API are exempt from the early stop.
 - `console.allow-staff-recording: false` disables console-initiated `/zreplay record <player>` calls.
 - `gui-size` is the legacy global GUI size and is only consulted when the modern per-menu `gui.own-list.size` / `gui.browse.size` keys are missing.
@@ -589,11 +589,11 @@ Staff placeholders return blank without `zreplay.staff`:
 
 ## Audit log
 
-ZReplay writes append-only entries to `plugins/ZReplay/audit.log` in
-plain UTF-8. Each entry is one line:
+ZReplay creates `plugins/ZReplay/audit.log` on the first write and appends
+one UTF-8 line per entry.
 
 ```text
-[<ISO-8601 timestamp>] actor=<name/uuid|CONSOLE|<name>/SYSTEM> action=<ACTION> target=<recorded-name>/<recorded-uuid> recording=<recording-name> result=<SUCCESS|FAILURE> extra=<comma-separated key:value pairs>
+[<ISO-8601 timestamp>] actor=<name/uuid|CONSOLE|name/SYSTEM|SYSTEM> action=<ACTION> target=<recorded-name>/<recorded-uuid> recording=<recording-name> result=<SUCCESS|FAILURE> extra=<comma-separated key:value pairs>
 ```
 
 Actions written:
@@ -602,8 +602,8 @@ Actions written:
 |---|---|
 | `RECORDING_STARTED` | A staff or SYSTEM-actor recording starts. Self-recordings are not audited at start. |
 | `RECORDING_STOPPED` | A staff or SYSTEM-actor recording stops. Self-recordings are not audited at stop. |
-| `DELETE_RECORDING` | A player or console actor deletes a saved recording (success or failure, including cancelled events). |
-| `AUTO_CLEANUP_DELETE` | The `auto-cleanup-days` startup pass deletes an aged recording. |
+| `DELETE_RECORDING` | A player or plugin attempts a deletion. Calls without a player use `CONSOLE`. Denied and cancelled attempts are logged as failures. |
+| `AUTO_CLEANUP_DELETE` | Startup cleanup attempts to delete an expired recording as `SYSTEM`. |
 
 There is no audit rotation in v1.
 
