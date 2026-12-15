@@ -1,5 +1,7 @@
 # ZReplay *Developed by Zenologia*
 
+[Buy the plugin](https://builtbybit.com/resources/zreplay-player-session-recorder.116343/)
+
 A first-party Paper-only replay plugin for Minecraft Java 26.x servers. ZReplay records player sessions, staff target captures, and staff radius captures into ZReplay's own replay format, then plays them back through an immersive, config-driven playback workflow with independent controls per viewer.
 
 ## What it does (and doesn’t) do
